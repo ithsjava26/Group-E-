@@ -1,0 +1,67 @@
+package embedding;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Creates embedding vectors from text using a local Ollama model.
+ */
+public class OllamaEmbeddingClient {
+
+    private static final String MODEL = "bge-m3";
+    private static final String URL = "http://localhost:11434/api/embed";
+
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public List<Double> embed(String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Text must not be empty");
+        }
+
+        try {
+
+            String body = objectMapper.writeValueAsString(Map.of("model", MODEL, "input", text));
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(URL))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+
+            HttpResponse<String> response =
+                    httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("Ollama returned status " + response.statusCode());
+            }
+
+
+            JsonNode vectorNode = objectMapper.readTree(response.body()).path("embeddings").get(0);
+            if (vectorNode == null) {
+                throw new IllegalStateException("Ollama response contained no embedding");
+            }
+
+            List<Double> vector = new ArrayList<>();
+            for (JsonNode value : vectorNode) {
+                vector.add(value.asDouble());
+            }
+            return vector;
+
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not reach Ollama. Is it running?", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Embedding request was interrupted", e);
+        }
+    }
+}
