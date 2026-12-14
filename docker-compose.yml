@@ -1,0 +1,53 @@
+# Start everything:   docker compose up -d
+# Check status:       docker compose ps
+# Stop (keep data):   docker compose down
+# Wipe all data:      docker compose down -v
+
+services:
+  # MongoDB "Atlas Local": a normal local MongoDB that also supports
+  # Atlas Search ($search) and Atlas Vector Search ($vectorSearch).
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    container_name: docsearch-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+
+  redis:
+    image: redis:7-alpine
+    container_name: docsearch-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Local embedding model server
+  ollama:
+    image: ollama/ollama
+    container_name: docsearch-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+  # One-off helper: downloads the embedding model into the ollama volume, then exits.
+  # Retries until the ollama server is up. Runs again on every "up" but is instant once the model exists.
+  ollama-pull:
+    image: ollama/ollama
+    container_name: docsearch-ollama-pull
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull nomic-embed-text"]
+    restart: on-failure
+
+volumes:
+  mongo-data:
+  mongo-config:
+  ollama-data:
