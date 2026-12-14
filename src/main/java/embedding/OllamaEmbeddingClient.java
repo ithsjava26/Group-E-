@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,8 +20,12 @@ public class OllamaEmbeddingClient {
 
     private static final String MODEL = "bge-m3";
     private static final String URL = "http://localhost:11434/api/embed";
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 
-    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public List<Double> embed(String text) {
@@ -34,6 +39,7 @@ public class OllamaEmbeddingClient {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(URL))
+                    .timeout(REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
@@ -58,7 +64,8 @@ public class OllamaEmbeddingClient {
             return vector;
 
         } catch (IOException e) {
-            throw new IllegalStateException("Could not reach Ollama. Is it running?", e);
+            throw new IllegalStateException(
+                    "Could not reach Ollama (is it running, or did the request time out?)", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Embedding request was interrupted", e);
