@@ -1,4 +1,5 @@
 import database.MongoConnection;
+import org.bson.Document;
 
 public class Main {
             public static void main(String[] args) {
@@ -8,6 +9,8 @@ public class Main {
 
                 try (MongoConnection connection =
                              new MongoConnection(connectionString, databaseName)) {
+
+                    connection.getDatabase().runCommand(new Document("ping", 1));
 
                     IO.println("MongoDB-anslutningen fungerar!");
 
