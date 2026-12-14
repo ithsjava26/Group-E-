@@ -9,15 +9,15 @@ public class Main {
                 try (MongoConnection connection =
                              new MongoConnection(connectionString, databaseName)) {
 
-                    System.out.println("MongoDB-anslutningen fungerar!");
+                    IO.println("MongoDB-anslutningen fungerar!");
 
-                    System.out.println(
+                    IO.println(
                             "Databas: " +
                                     connection.getDatabase().getName()
                     );
 
                 } catch (Exception e) {
-                    System.out.println("Kunde inte ansluta till MongoDB: "
+                    IO.println("Kunde inte ansluta till MongoDB: "
                             + e.getMessage());
                 }
             }
