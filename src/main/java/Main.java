@@ -12,15 +12,15 @@ public class Main {
 
                     connection.getDatabase().runCommand(new Document("ping", 1));
 
-                    IO.println("MongoDB-anslutningen fungerar!");
+                    IO.println("The MongoDB connection is working!");
 
                     IO.println(
-                            "Databas: " +
+                            "Database: " +
                                     connection.getDatabase().getName()
                     );
 
                 } catch (Exception e) {
-                    IO.println("Kunde inte ansluta till MongoDB: "
+                    IO.println("Could not connect to MongoDB: "
                             + e.getMessage());
                 }
             }
