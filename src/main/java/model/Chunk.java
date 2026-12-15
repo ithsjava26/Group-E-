@@ -6,8 +6,8 @@ package model;
  * document, and the text content contained in that segment.
  */
 public record Chunk(
-        int id,
-        int documentId,
+        String id,
+        String documentId,
         int chunkIndex,
         String content
 ) {
