@@ -4,7 +4,7 @@ import org.bson.Document;
 public class Main {
             public static void main(String[] args) {
 
-                String connectionString = "mongodb://localhost:27017";
+                String connectionString = "mongodb://localhost:27017/?directConnection=true";
                 String databaseName = "document_storage";
 
                 try (MongoConnection connection =
