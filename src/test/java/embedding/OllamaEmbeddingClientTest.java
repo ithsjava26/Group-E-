@@ -17,8 +17,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class OllamaEmbeddingClientTest {
 
     private final OllamaEmbeddingClient client = new OllamaEmbeddingClient();
-
-
+    private static final String MODEL = "nomic-embed-text";
 
     @Test
     void emptyTextThrowsException() {
@@ -35,11 +34,9 @@ class OllamaEmbeddingClientTest {
         assertThrows(IllegalArgumentException.class, () -> client.embed(null));
     }
 
-
-
     @Test
     void embeddingHasExpectedSize() {
-        assumeTrue(ollamaIsRunning(), "Ollama is not running, skipping test");
+        assumeTrue(ollamaIsReady(), "Ollama or model not available, skipping test");
 
         List<Double> vector = client.embed("hello");
 
@@ -48,7 +45,7 @@ class OllamaEmbeddingClientTest {
 
     @Test
     void sameTextGivesSameEmbedding() {
-        assumeTrue(ollamaIsRunning(), "Ollama is not running, skipping test");
+        assumeTrue(ollamaIsReady(), "Ollama or model not available, skipping test");
 
         List<Double> first = client.embed("We store documents in MongoDB");
         List<Double> second = client.embed("We store documents in MongoDB");
@@ -58,7 +55,7 @@ class OllamaEmbeddingClientTest {
 
     @Test
     void similarTextsAreCloserThanDifferentTexts() {
-        assumeTrue(ollamaIsRunning(), "Ollama is not running, skipping test");
+        assumeTrue(ollamaIsReady(), "Ollama or model not available, skipping test");
 
         List<Double> cat = client.embed("The cat sleeps on the sofa");
         List<Double> kitten = client.embed("A kitten is napping on the couch");
@@ -67,16 +64,17 @@ class OllamaEmbeddingClientTest {
         assertTrue(cosine(cat, kitten) > cosine(cat, finance));
     }
 
-
-    private static boolean ollamaIsRunning() {
+    private static boolean ollamaIsReady() {
         try {
             HttpClient http = HttpClient.newHttpClient();
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("http://localhost:11434"))
+                    .uri(URI.create("http://localhost:11434/api/tags"))
                     .timeout(Duration.ofSeconds(2))
                     .GET()
                     .build();
-            return http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode() == 200;
+            HttpResponse<String> response =
+                    http.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() == 200 && response.body().contains(MODEL);
         } catch (Exception e) {
             return false;
         }
