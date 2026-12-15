@@ -43,7 +43,7 @@ class OllamaEmbeddingClientTest {
 
         List<Double> vector = client.embed("hello");
 
-        assertEquals(1024, vector.size());
+        assertEquals(768, vector.size());
     }
 
     @Test

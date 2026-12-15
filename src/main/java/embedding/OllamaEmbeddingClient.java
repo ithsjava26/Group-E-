@@ -1,8 +1,7 @@
 package embedding;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,7 +17,7 @@ import java.util.Map;
  */
 public class OllamaEmbeddingClient {
 
-    private static final String MODEL = "bge-m3";
+    private static final String MODEL = "nomic-embed-text";
     private static final String URL = "http://localhost:11434/api/embed";
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
