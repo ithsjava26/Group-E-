@@ -40,13 +40,4 @@ public class Chunker {
         }
         return chunks;
     }
-
-    public static void main() {
-        String text = "We store all documents in MongoDB and search with vectors";
-        List<String> chunks = chunk(text, 4, 1);
-
-        for (int i = 0; i < chunks.size(); i++) {
-            IO.println("Chunk " + (i + 1) + ": " + chunks.get(i));
-        }
-    }
 }
