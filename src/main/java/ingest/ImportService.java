@@ -1,4 +1,4 @@
-package imports;
+package ingest;
 
 import database.DocumentRepository;
 import exception.ImportException;
@@ -124,7 +124,7 @@ public class ImportService {
         Instant now = Instant.now();
 
         SourceDocument newDocument = new SourceDocument(
-                documentRepository.getNextDocumentId(),
+                null,
                 file.getFileName().toString(),
                 filePath,
                 getFileType(file),
@@ -144,6 +144,7 @@ public class ImportService {
                 0
         );
     }
+
     private String getFileType(Path file) {
 
         String fileName = file.getFileName()
