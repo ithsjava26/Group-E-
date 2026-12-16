@@ -8,7 +8,6 @@ import java.util.List;
 public record Chunk(
         String id,
         String documentId,
-        String fileName,
         int chunkIndex,
         String content,
         List<Double> embedding
