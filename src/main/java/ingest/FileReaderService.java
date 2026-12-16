@@ -12,12 +12,11 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Finds and reads {@code .txt} and {@code .md} files, including in subdirectories.
- * Import errors are reported as {@link ImportException}.
+ * Finds and reads files from a directory or a single path.
  */
 public class FileReaderService {
 
-    public List<Path> findSupportedFiles(Path path) {
+    public List<Path> findFiles(Path path) {
 
         if (!Files.exists(path)) {
             throw new ImportException(
@@ -26,25 +25,16 @@ public class FileReaderService {
         }
 
         if (Files.isRegularFile(path)) {
-
-            if (isSupportedFile(path)) {
-                return List.of(path);
-            }
-
-            throw new ImportException(
-                    "Unsupported file format: " + path
-            );
+            return List.of(path);
         }
 
         if (Files.isDirectory(path)) {
 
-            List<Path> supportedFiles = new ArrayList<>();
+            List<Path> files = new ArrayList<>();
 
             try (Stream<Path> paths = Files.walk(path)) {
-
                 paths.filter(Files::isRegularFile)
-                        .filter(this::isSupportedFile)
-                        .forEach(supportedFiles::add);
+                        .forEach(files::add);
 
             } catch (IOException e) {
                 throw new ImportException(
@@ -52,7 +42,7 @@ public class FileReaderService {
                 );
             }
 
-            return supportedFiles;
+            return files;
         }
 
         throw new ImportException(
@@ -63,7 +53,6 @@ public class FileReaderService {
     public String readContent(Path path) {
 
         try {
-
             String content = Files.readString(
                     path,
                     StandardCharsets.UTF_8
@@ -84,7 +73,7 @@ public class FileReaderService {
         }
     }
 
-    private boolean isSupportedFile(Path path) {
+    public boolean isSupportedFile(Path path) {
 
         String fileName = path.getFileName()
                 .toString()
@@ -94,3 +83,4 @@ public class FileReaderService {
                 || fileName.endsWith(".md");
     }
 }
+

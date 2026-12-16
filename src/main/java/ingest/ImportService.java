@@ -34,10 +34,21 @@ public class ImportService {
 
     public List<ImportResult> importPath(Path path) {
 
-        List<Path> files = fileReaderService.findSupportedFiles(path);
+        List<Path> files = fileReaderService.findFiles(path);
         List<ImportResult> results = new ArrayList<>();
 
         for (Path file : files) {
+
+            if (!fileReaderService.isSupportedFile(file)) {
+                results.add(new ImportResult(
+                        file.getFileName().toString(),
+                        ImportStatus.SKIPPED,
+                        "Unsupported file format.",
+                        0
+                ));
+                continue;
+            }
+
             try {
                 results.add(importFile(file));
 
@@ -164,3 +175,4 @@ public class ImportService {
         );
     }
 }
+
