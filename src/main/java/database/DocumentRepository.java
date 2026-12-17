@@ -41,11 +41,13 @@ public class DocumentRepository {
         return Optional.ofNullable(toSourceDocument(document));
     }
 
-    public void save(SourceDocument sourceDocument) {
+    public String save(SourceDocument sourceDocument) {
 
         Document document = toDocument(sourceDocument);
 
         collection.insertOne(document);
+
+        return document.getObjectId("_id").toHexString();
     }
 
     public void update(SourceDocument sourceDocument) {
