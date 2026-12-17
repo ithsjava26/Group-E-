@@ -61,7 +61,7 @@ public record AppConfig(String mongoUri, String mongoDatabase, String redisHost,
     /** Builds a config from environment variables, using defaults for missing ones. */
     public static AppConfig fromEnvironment(Map<String, String> env) {
         return new AppConfig(
-                text(env, "MONGO_URI", "mongodb://localhost:27017"),
+                text(env, "MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
                 text(env, "MONGO_DATABASE", "document_storage"),
                 text(env, "REDIS_HOST", "localhost"),
                 number(env, "REDIS_PORT", 6379),
