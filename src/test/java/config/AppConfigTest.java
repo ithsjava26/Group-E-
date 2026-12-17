@@ -14,7 +14,7 @@ class AppConfigTest {
     void defaultsUseExpectedValues() {
         AppConfig config = AppConfig.defaults();
 
-        assertEquals("mongodb://localhost:27017", config.mongoUri());
+        assertEquals("mongodb://localhost:27017/?directConnection=true", config.mongoUri());
         assertEquals("document_storage", config.mongoDatabase());
         assertEquals("localhost", config.redisHost());
         assertEquals(6379, config.redisPort());
