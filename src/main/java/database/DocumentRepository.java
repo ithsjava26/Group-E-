@@ -1,14 +1,14 @@
 package database;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.ReplaceOptions;
+import exception.StorageException;
 import model.SourceDocument;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 
-import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 
@@ -25,27 +25,44 @@ public class DocumentRepository {
 
     public Optional<SourceDocument> findByFilePath(String filePath) {
 
-        Document document = collection.find(
-                Filters.eq("filePath", filePath)
-        ).first();
+        try {
+            Document document = collection.find(
+                    Filters.eq("filePath", filePath)
+            ).first();
 
-        return Optional.ofNullable(toSourceDocument(document));
+            return Optional.ofNullable(toSourceDocument(document));
+
+        } catch (MongoException e) {
+            throw new StorageException("Could not reach MongoDB", e);
+        }
     }
 
     public Optional<SourceDocument> findByContentHash(String contentHash) {
 
-        Document document = collection.find(
-                Filters.eq("contentHash", contentHash)
-        ).first();
+        try {
+            Document document = collection.find(
+                    Filters.eq("contentHash", contentHash)
+            ).first();
 
-        return Optional.ofNullable(toSourceDocument(document));
+            return Optional.ofNullable(toSourceDocument(document));
+
+        } catch (MongoException e) {
+            throw new StorageException("Could not reach MongoDB", e);
+        }
     }
 
-    public void save(SourceDocument sourceDocument) {
+    public String save(SourceDocument sourceDocument) {
 
-        Document document = toDocument(sourceDocument);
+        try {
+            Document document = toDocument(sourceDocument);
 
-        collection.insertOne(document);
+            collection.insertOne(document);
+
+            return document.getObjectId("_id").toHexString();
+
+        } catch (MongoException e) {
+            throw new StorageException("Could not reach MongoDB", e);
+        }
     }
 
     public void update(SourceDocument sourceDocument) {
@@ -56,10 +73,21 @@ public class DocumentRepository {
             );
         }
 
-        collection.replaceOne(
-                Filters.eq("_id", new ObjectId(sourceDocument.id())),
-                toDocument(sourceDocument)
-        );
+        try {
+            var result = collection.replaceOne(
+                    Filters.eq("_id", new ObjectId(sourceDocument.id())),
+                    toDocument(sourceDocument)
+            );
+
+            if (result.getMatchedCount() == 0) {
+                throw new StorageException(
+                        "Document not found in MongoDB."
+                );
+            }
+
+        } catch (MongoException e) {
+            throw new StorageException("Could not reach MongoDB", e);
+        }
     }
 
     private Document toDocument(SourceDocument sourceDocument) {
@@ -92,3 +120,4 @@ public class DocumentRepository {
         );
     }
 }
+
