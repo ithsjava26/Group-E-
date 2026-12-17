@@ -9,7 +9,7 @@ import java.time.Instant;
  * describing when the document record was created and last updated.
  */
 public record SourceDocument(
-        int id,
+        String id,
         String fileName,
         String filePath,
         String fileType,
