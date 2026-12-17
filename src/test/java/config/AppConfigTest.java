@@ -40,7 +40,7 @@ class AppConfigTest {
     void blankValueFallsBackToDefault() {
         AppConfig config = AppConfig.fromEnvironment(Map.of("MONGO_URI", "   "));
 
-        assertEquals("mongodb://localhost:27017", config.mongoUri());
+        assertEquals("mongodb://localhost:27017/?directConnection=true", config.mongoUri());
     }
 
     @Test
