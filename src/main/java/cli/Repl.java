@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -17,7 +17,7 @@ public class Repl {
 
     private final BufferedReader reader;
     private final PrintStream output;
-    private final Map<String, Command> commands = new HashMap<>();
+    private final Map<String, Command> commands = new LinkedHashMap<>();
 
     public Repl(BufferedReader reader, PrintStream output) {
         this.reader = reader;
@@ -54,7 +54,7 @@ public class Repl {
 
             Command command = commands.get(name);
             if (command == null) {
-                output.println("Unknown command, type help");
+                output.println("Unknown command '" + name + "', type help");
                 continue;
             }
 
@@ -62,6 +62,8 @@ public class Repl {
                 output.println(command.run(input));
             } catch (DocSearchException e) {
                 output.println("Error: " + e.getMessage());
+            } catch (RuntimeException e) {
+                output.println("Unexpected error: " + e.getMessage());
             }
         }
     }

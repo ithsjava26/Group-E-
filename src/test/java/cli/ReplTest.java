@@ -44,10 +44,10 @@ class ReplTest {
     }
 
     @Test
-    void unknownCommandPrintsHint() {
+    void unknownCommandPrintsHintWithTheTypedName() {
         String result = run("foo\nexit\n");
 
-        assertTrue(result.contains("Unknown command"));
+        assertTrue(result.contains("Unknown command 'foo'"));
     }
 
     @Test
@@ -94,6 +94,18 @@ class ReplTest {
         String result = run("fail\necho still alive\nexit\n", failing, ECHO);
 
         assertTrue(result.contains("Error: boom"));
+        assertTrue(result.contains("still alive"));
+    }
+
+    @Test
+    void unexpectedErrorIsPrintedAndLoopContinues() {
+        Command crashing = new TestCommand("crash", input -> {
+            throw new IllegalArgumentException("bad");
+        });
+
+        String result = run("crash\necho still alive\nexit\n", crashing, ECHO);
+
+        assertTrue(result.contains("Unexpected error: bad"));
         assertTrue(result.contains("still alive"));
     }
 
