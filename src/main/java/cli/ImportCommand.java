@@ -1,0 +1,71 @@
+package cli;
+
+import cache.Counter;
+import cache.StatsCounter;
+import ingest.ImportService;
+import model.ImportResult;
+import model.ImportStatus;
+
+import java.nio.file.Path;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.StringJoiner;
+
+/**
+ * Imports a file or a folder and prints one line per file plus a summary.
+ */
+public class ImportCommand implements Command {
+
+    private final ImportService importService;
+    private final StatsCounter statsCounter;
+
+    public ImportCommand(ImportService importService, StatsCounter statsCounter) {
+        this.importService = importService;
+        this.statsCounter = statsCounter;
+    }
+
+    @Override
+    public String name() {
+        return "import";
+    }
+
+    @Override
+    public String description() {
+        return "Import a file or folder, for example: import testdata";
+    }
+
+    @Override
+    public String run(String input) {
+        if (input == null || input.isBlank()) {
+            return "Usage: import <path>";
+        }
+
+        List<ImportResult> results = importService.importPath(Path.of(input.trim()));
+        if (results.isEmpty()) {
+            return "No files found";
+        }
+
+        StringBuilder sb = new StringBuilder();
+        Map<ImportStatus, Integer> totals = new EnumMap<>(ImportStatus.class);
+
+        for (ImportResult result : results) {
+            sb.append(result.fileName()).append(": ")
+                    .append(result.status()).append(" - ")
+                    .append(result.message()).append("\n");
+
+            totals.merge(result.status(), 1, Integer::sum);
+
+            if (result.status() == ImportStatus.IMPORTED || result.status() == ImportStatus.UPDATED) {
+                statsCounter.increment(Counter.FILES_IMPORTED);
+                statsCounter.incrementBy(Counter.CHUNKS_IMPORTED, result.chunkCount());
+            }
+        }
+
+        StringJoiner summary = new StringJoiner(", ", "Summary: ", "");
+        totals.forEach((status, count) -> summary.add(count + " " + status.name().toLowerCase()));
+        sb.append(summary);
+
+        return sb.toString();
+    }
+}
