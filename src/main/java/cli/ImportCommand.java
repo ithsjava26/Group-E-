@@ -13,13 +13,19 @@ import java.util.Map;
 import java.util.StringJoiner;
 
 /**
- * Imports a file or a folder and prints one line per file plus a summary.
+ * Imports a single file or a whole folder through {@link ImportService}.
+ * Prints one line per file (name, status and message) followed by a summary,
+ * and counts imported files and chunks in {@link StatsCounter}.
  */
 public class ImportCommand implements Command {
 
     private final ImportService importService;
     private final StatsCounter statsCounter;
 
+    /**
+     * @param importService service that reads, hashes and stores the files
+     * @param statsCounter  counter that is increased for every imported or updated file
+     */
     public ImportCommand(ImportService importService, StatsCounter statsCounter) {
         this.importService = importService;
         this.statsCounter = statsCounter;

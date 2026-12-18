@@ -7,12 +7,15 @@ import java.util.Map;
 
 /**
  * Shows the usage counters kept in Redis, for example the number of searches
- * and cache hits and misses.
+ * and cache hits and misses. Prints one counter per line as {@code NAME: value}.
  */
 public class StatsCommand implements Command {
 
     private final StatsCounter statsCounter;
 
+    /**
+     * @param statsCounter the counters to read from
+     */
     public StatsCommand(StatsCounter statsCounter) {
         this.statsCounter = statsCounter;
     }

@@ -4,9 +4,17 @@ import cache.QueryHistory;
 
 import java.util.List;
 
+/**
+ * Shows the recent command lines as a numbered list, newest first.
+ * The numbers match {@link QueryHistory#get(int)}, so a command that reruns an
+ * entry can use them directly.
+ */
 public class HistoryCommand implements Command {
     private final QueryHistory history;
 
+    /**
+     * @param history the history to read from
+     */
     public HistoryCommand(QueryHistory history) {
         this.history = history;
     }
