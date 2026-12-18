@@ -32,6 +32,7 @@ class ImportCommandTest {
     private static JedisPooled redis;
     private static MongoConnection mongo;
     private static MongoDatabase database;
+    private static boolean mongoReady;
 
     private StatsCounter statsCounter;
     private ImportCommand command;
@@ -55,28 +56,32 @@ class ImportCommandTest {
 
         // Own test database, so real data is never touched
         String testDatabaseName = "test-" + UUID.randomUUID();
-        boolean mongoRunning;
         try {
             mongo = new MongoConnection(config.mongoUri(), testDatabaseName);
             database = mongo.getDatabase();
             database.runCommand(new Document("ping", 1));
-            mongoRunning = true;
+            // Only set after the ping succeeded, so cleanup knows it is safe to drop
+            mongoReady = true;
         } catch (RuntimeException e) {
-            mongoRunning = false;
+            mongoReady = false;
         }
-        assumeTrue(mongoRunning, "MongoDB is not running");
+        assumeTrue(mongoReady, "MongoDB is not running");
     }
 
     @AfterAll
     static void disconnect() {
-        if (database != null) {
-            database.drop();
-        }
-        if (mongo != null) {
-            mongo.close();
-        }
-        if (redis != null) {
-            redis.close();
+        try {
+            // Only drop the test database if Mongo was reachable during setup
+            if (mongoReady) {
+                database.drop();
+            }
+        } finally {
+            if (mongo != null) {
+                mongo.close();
+            }
+            if (redis != null) {
+                redis.close();
+            }
         }
     }
 

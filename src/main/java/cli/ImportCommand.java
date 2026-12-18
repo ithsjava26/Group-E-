@@ -54,6 +54,7 @@ public class ImportCommand implements Command {
 
         StringBuilder sb = new StringBuilder();
         Map<ImportStatus, Integer> totals = new EnumMap<>(ImportStatus.class);
+        boolean statsFailed = false;
 
         for (ImportResult result : results) {
             sb.append(result.fileName()).append(": ")
@@ -63,14 +64,23 @@ public class ImportCommand implements Command {
             totals.merge(result.status(), 1, Integer::sum);
 
             if (result.status() == ImportStatus.IMPORTED || result.status() == ImportStatus.UPDATED) {
-                statsCounter.increment(Counter.FILES_IMPORTED);
-                statsCounter.incrementBy(Counter.CHUNKS_IMPORTED, result.chunkCount());
+                try {
+                    statsCounter.increment(Counter.FILES_IMPORTED);
+                    statsCounter.incrementBy(Counter.CHUNKS_IMPORTED, result.chunkCount());
+                } catch (RuntimeException e) {
+                    // The files are already saved, so keep the results and warn instead of failing
+                    statsFailed = true;
+                }
             }
         }
 
         StringJoiner summary = new StringJoiner(", ", "Summary: ", "");
         totals.forEach((status, count) -> summary.add(count + " " + status.name().toLowerCase()));
         sb.append(summary);
+
+        if (statsFailed) {
+            sb.append("\nWarning: could not update statistics");
+        }
 
         return sb.toString();
     }
