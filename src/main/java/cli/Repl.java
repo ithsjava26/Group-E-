@@ -12,6 +12,9 @@ import java.util.Map;
 
 /**
  * Read-eval-print loop: reads a line, runs the matching command and prints the result.
+ * Commands are kept in registration order, which is also the order {@code help} shows.
+ * A {@link DocSearchException} is printed as an error message, and any other
+ * {@link RuntimeException} is caught too, so a failing command never ends the program.
  */
 public class Repl {
 
@@ -19,6 +22,10 @@ public class Repl {
     private final PrintStream output;
     private final Map<String, Command> commands = new LinkedHashMap<>();
 
+    /**
+     * @param reader where the input lines are read from
+     * @param output where results and error messages are printed
+     */
     public Repl(BufferedReader reader, PrintStream output) {
         this.reader = reader;
         this.output = output;
@@ -26,11 +33,19 @@ public class Repl {
 
     /**
      * Makes a command available under its name.
+     *
+     * @param command the command to register
      */
     public void register(Command command) {
         commands.put(command.name(), command);
     }
 
+    /**
+     * Returns the registered commands in registration order. The collection is a
+     * live view, so commands registered later also show up in it.
+     *
+     * @return the registered commands
+     */
     public Collection<Command> commands() {
         return commands.values();
     }
