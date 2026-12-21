@@ -56,13 +56,9 @@ public class DocumentRepository {
         try {
             Document document = toDocument(sourceDocument);
 
-            collection.insertOne(document);
+        collection.insertOne(document);
 
-            return document.getObjectId("_id").toHexString();
-
-        } catch (MongoException e) {
-            throw new StorageException("Could not reach MongoDB", e);
-        }
+        return document.getObjectId("_id").toHexString();
     }
 
     public void update(SourceDocument sourceDocument) {

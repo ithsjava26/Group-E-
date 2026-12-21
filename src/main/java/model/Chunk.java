@@ -1,14 +1,15 @@
 package model;
 
+import java.util.List;
+
 /**
- * Represents a segment of a source document created during document processing.
- * A chunk identifies the source document it belongs to, its position within that
- * document, and the text content contained in that segment.
+ * Represents a text segment from a source document, including its position and embedding.
  */
 public record Chunk(
         String id,
         String documentId,
         int chunkIndex,
-        String content
+        String content,
+        List<Double> embedding
 ) {
 }
