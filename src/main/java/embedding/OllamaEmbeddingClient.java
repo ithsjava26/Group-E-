@@ -2,6 +2,7 @@ package embedding;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import exception.EmbeddingException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -47,13 +48,14 @@ public class OllamaEmbeddingClient {
                     httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
             if (response.statusCode() != 200) {
-                throw new IllegalStateException("Ollama returned status " + response.statusCode());
+                throw new EmbeddingException("Ollama returned status " + response.statusCode()
+                        + ". Is the model '" + MODEL + "' pulled?");
             }
 
 
             JsonNode vectorNode = objectMapper.readTree(response.body()).path("embeddings").get(0);
             if (vectorNode == null) {
-                throw new IllegalStateException("Ollama response contained no embedding");
+                throw new EmbeddingException("Ollama response contained no embedding");
             }
 
             List<Double> vector = new ArrayList<>();
@@ -63,11 +65,11 @@ public class OllamaEmbeddingClient {
             return vector;
 
         } catch (IOException e) {
-            throw new IllegalStateException(
+            throw new EmbeddingException(
                     "Could not reach Ollama (is it running, or did the request time out?)", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Embedding request was interrupted", e);
+            throw new EmbeddingException("Embedding request was interrupted", e);
         }
     }
 }
