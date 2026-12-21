@@ -1,7 +1,11 @@
 package ingest;
 
+import database.ChunkRepository;
 import database.DocumentRepository;
+import embedding.OllamaEmbeddingClient;
+import exception.DocSearchException;
 import exception.ImportException;
+import model.Chunk;
 import model.ImportResult;
 import model.ImportStatus;
 import model.SourceDocument;
@@ -21,15 +25,27 @@ public class ImportService {
     private final FileReaderService fileReaderService;
     private final ContentHasher contentHasher;
     private final DocumentRepository documentRepository;
+    private final ChunkRepository chunkRepository;
+    private final OllamaEmbeddingClient embeddingClient;
+    private final int chunkSize;
+    private final int chunkOverlap;
 
     public ImportService(
             FileReaderService fileReaderService,
             ContentHasher contentHasher,
-            DocumentRepository documentRepository) {
+            DocumentRepository documentRepository,
+            ChunkRepository chunkRepository,
+            OllamaEmbeddingClient embeddingClient,
+            int chunkSize,
+            int chunkOverlap) {
 
         this.fileReaderService = fileReaderService;
         this.contentHasher = contentHasher;
         this.documentRepository = documentRepository;
+        this.chunkRepository = chunkRepository;
+        this.embeddingClient = embeddingClient;
+        this.chunkSize = chunkSize;
+        this.chunkOverlap = chunkOverlap;
     }
 
     public List<ImportResult> importPath(Path path) {
@@ -52,7 +68,7 @@ public class ImportService {
             try {
                 results.add(importFile(file));
 
-            } catch (ImportException e) {
+            } catch (DocSearchException e) {
                 results.add(new ImportResult(
                         file.getFileName().toString(),
                         ImportStatus.FAILED,
@@ -96,7 +112,13 @@ public class ImportService {
                 );
             }
 
-            // If the file has changed
+            // If the file has changed, prepare new chunks first
+            List<Chunk> newChunks = createChunks(
+                    content,
+                    existing.id(),
+                    file.getFileName().toString()
+            );
+
             SourceDocument updatedDocument = new SourceDocument(
                     existing.id(),
                     file.getFileName().toString(),
@@ -110,11 +132,15 @@ public class ImportService {
 
             documentRepository.update(updatedDocument);
 
+            // Replace the old chunks with the new chunks
+            chunkRepository.deleteByDocumentId(existing.id());
+            chunkRepository.saveAll(newChunks);
+
             return new ImportResult(
                     updatedDocument.fileName(),
                     ImportStatus.UPDATED,
                     "File was updated.",
-                    0
+                    newChunks.size()
             );
         }
 
@@ -145,15 +171,60 @@ public class ImportService {
                 now
         );
 
-        // Save the document in MongoDB
-        documentRepository.save(newDocument);
+        // Save the document and retrieve its MongoDB ID
+        String documentId = documentRepository.save(newDocument);
+
+        // Create chunks and embeddings
+        List<Chunk> chunks = createChunks(
+                content,
+                documentId,
+                newDocument.fileName()
+        );
+
+        // Save chunks in MongoDB
+        chunkRepository.saveAll(chunks);
 
         return new ImportResult(
                 newDocument.fileName(),
                 ImportStatus.IMPORTED,
                 "File was imported successfully.",
-                0
+                chunks.size()
         );
+    }
+
+    // Splits the document into chunks, creates embeddingsand returns the chunks ready to be saved in MongoDB.
+    private List<Chunk> createChunks(
+            String content,
+            String documentId,
+            String fileName) {
+
+        List<String> textChunks = Chunker.chunk(
+                content,
+                chunkSize,
+                chunkOverlap
+        );
+
+        List<Chunk> chunks = new ArrayList<>();
+
+        for (int i = 0; i < textChunks.size(); i++) {
+
+            String chunkText = textChunks.get(i);
+
+            List<Double> embedding = embeddingClient.embed(chunkText);
+
+            Chunk chunk = new Chunk(
+                    null,
+                    documentId,
+                    fileName,
+                    i,
+                    chunkText,
+                    embedding
+            );
+
+            chunks.add(chunk);
+        }
+
+        return chunks;
     }
 
     private String getFileType(Path file) {
@@ -175,4 +246,5 @@ public class ImportService {
         );
     }
 }
+
 
