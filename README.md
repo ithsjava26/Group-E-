@@ -379,7 +379,7 @@ Some of the things that worked particularly well were:
 - The division of responsibilities made it easier to focus on different parts of the project.
 - Feedback from team members helped us reflect on our implementations and improve our work.
 - Oskar was particularly good at providing feedback, which was valuable throughout the development process.
-////////////////////////////////////
+//////////////////////////////////////////////////
 
 ### What Have We Learned?
 
