@@ -4,7 +4,7 @@ DocSearch is a Java application that enables users to import, store and search t
 
 ## About the Project
 
-DocSearch processes imported documents by reading their content, dividing it into smaller chunks and generating embeddings for semantic search. The documents and their associated chunks are stored in MongoDB. When a user performs a search, the application can find relevant content through keyword matching or by comparing the meaning of the search query with stored embeddings.
+DocSearch imports documents by reading their content and storing the documents in MongoDB. Chunking and embedding components are present, but the current import process does not create or store chunks or embeddings. Semantic search with `vsearch` therefore has no imported chunks to search on a fresh database.
 
 The project also includes functionality for detecting duplicate documents, identifying modified files, tracking application statistics, storing recent searches and caching search results to improve performance.
 
@@ -19,11 +19,11 @@ The application includes the following functionality:
 | File validation | Handles missing paths, unsupported formats and empty files. |
 | Duplicate detection | Uses SHA-256 hashing to identify identical content. |
 | Change detection | Identifies documents that have been modified. |
-| Text chunking | Divides documents into smaller overlapping sections. |
-| Embeddings | Generates numerical representations of text using Ollama. |
-| Document storage | Stores original documents and chunks in MongoDB. |
-| Full-text search | Finds content based on matching words. |
-| Semantic search | Finds relevant content based on meaning. |
+| Text chunking | Chunking functionality exists, but document import does not currently create or store chunks. |
+| Embeddings | Ollama embedding generation is available, but document import does not currently generate or store embeddings. |
+| Document storage | Stores original document content and metadata in MongoDB. |
+| Full-text search | Finds content based on matching words in stored document content. |
+| Semantic search | Uses stored chunk embeddings; on a fresh database, `vsearch` has no imported chunks to search. |
 | Search history | Keeps track of recent searches using Redis. |
 | Caching | Stores frequently used search results and embeddings. |
 | Statistics | Tracks searches, cache activity, imported files and chunks. |
@@ -63,9 +63,7 @@ When a user imports a document, the application:
 4. Calculates a SHA-256 hash of the content.
 5. Checks MongoDB for an existing document with the same file path or content hash.
 6. Determines whether the document is new, unchanged, updated or duplicated.
-7. Divides new or updated content into smaller chunks.
-8. Generates embeddings for the chunks using Ollama.
-9. Stores the document and its chunks in MongoDB.
+7. Saves new documents or updates existing document content in MongoDB.
 
 ### Document Search
 
@@ -77,7 +75,7 @@ Full-text search looks for matching words in stored document content. It is usef
 
 **Semantic search**
 
-Semantic search compares embeddings to find content with a similar meaning. This makes it possible to find relevant information even when the query and document use different words.
+Semantic search compares embeddings to find content with a similar meaning. However, document import does not currently generate or store chunk embeddings, so `vsearch` has no imported chunks to search on a fresh database.
 
 Redis supports the search process by storing cached information, recent queries and application statistics.
 
@@ -112,32 +110,28 @@ This makes it possible to identify changes and duplicates without comparing enti
 
 ### Text Chunking
 
-Large documents are divided into smaller sections called chunks.
+The project includes chunking functionality for dividing documents into smaller sections. However, this functionality is not currently integrated into the document import process, so importing a document does not create or store chunks.
 
-This makes it easier to generate embeddings and search through specific parts of a document instead of processing the entire document at once.
-
-The application uses configurable chunk settings:
+The application defines configurable chunk settings, but the current document import process does not use them to create or store chunks:
 
 | Setting | Default value |
 |---|---:|
 | Chunk size | 250 words |
 | Chunk overlap | 30 words |
 
-The overlap means that neighbouring chunks share some words. This helps preserve context when a sentence or topic continues across a chunk boundary.
+These settings describe the intended chunk size and overlap. They are not currently applied during document import.
 
 ### Embeddings
 
 An embedding is a numerical representation of text.
 
-DocSearch uses Ollama with the `nomic-embed-text` model to generate embeddings.
-
-These embeddings allow the application to compare the meaning of document chunks and search queries, making semantic search possible.
+DocSearch includes Ollama integration with the `nomic-embed-text` model for generating embeddings. However, the current import process does not generate or store embeddings for imported documents. As a result, `vsearch` has no imported chunks to search on a fresh database.
 
 ## 6. Databases and Storage
 
 ### MongoDB
 
-MongoDB is used to store the original documents and their processed chunks.
+MongoDB is used to store the original imported documents and metadata. A `chunks` collection is used by the search components for stored chunks and embeddings, but the current import process does not populate it.
 
 The application uses two main collections:
 
@@ -262,10 +256,12 @@ This starts the services configured in the project's Docker Compose file.
 
 ### 3. Download the Embedding Model
 
-If the model has not already been downloaded, run:
+Step 2 starts the `ollama-pull` service, which downloads `nomic-embed-text` into the Ollama container. This normally handles the model download automatically.
+
+If the automatic download fails, run the following command using the existing container:
 
 ```bash
-ollama pull nomic-embed-text
+docker exec docsearch-ollama ollama pull nomic-embed-text
 ```
 
 ### 4. Build the Project
@@ -306,10 +302,10 @@ The configuration supports environment variables and default values.
 | `REDIS_PORT` | `6379` | Redis port |
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama server URL |
 | `OLLAMA_MODEL` | `nomic-embed-text` | Embedding model |
-| `CHUNK_SIZE` | `250` | Maximum words per chunk |
-| `CHUNK_OVERLAP` | `30` | Overlapping words between chunks |
+| `CHUNK_SIZE` | `250` | Configured chunk size; not currently used by document import |
+| `CHUNK_OVERLAP` | `30` | Configured chunk overlap; not currently used by document import |
 
-The configuration validates values such as port numbers, chunk size and overlap to prevent invalid settings from being used.
+The configuration validates values such as port numbers, chunk size and overlap to prevent invalid settings from being used. Although chunk size and overlap are configurable, the current import process does not use these settings to create or store chunks or embeddings.
 
 ## 10. Error Handling
 
@@ -379,7 +375,7 @@ Some of the things that worked particularly well were:
 - The division of responsibilities made it easier to focus on different parts of the project.
 - Feedback from team members helped us reflect on our implementations and improve our work.
 - Oskar was particularly good at providing feedback, which was valuable throughout the development process.
-//////////////////////////////////////////////////
+  //////////////////////////////////////////////////
 
 ### What Have We Learned?
 
@@ -389,3 +385,5 @@ Some of the things that worked particularly well were:
 
 
 ### What Would We Do Differently Next Time?
+
+
