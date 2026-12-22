@@ -7,6 +7,7 @@ import cache.StatsCounter;
 import config.AppConfig;
 import database.DocumentRepository;
 import database.MongoConnection;
+import database.ChunkRepository;
 import embedding.OllamaEmbeddingClient;
 import ingest.ContentHasher;
 import ingest.FileReaderService;
@@ -51,7 +52,9 @@ public class App {
             DocumentRepository documentRepository = new DocumentRepository(mongoConnection.getDatabase());
             FileReaderService fileReaderService = new FileReaderService();
             ContentHasher contentHasher = new ContentHasher();
-            ImportService importService = new ImportService(fileReaderService, contentHasher, documentRepository);
+            ChunkRepository chunkRepository = new ChunkRepository(mongoConnection.getDatabase());
+            ImportService importService = new ImportService(fileReaderService, contentHasher, documentRepository,
+                    chunkRepository, embeddingClient, config.chunkSize(), config.chunkOverlap());
 
             // Search - full text and vector, both through the Redis cache
             FullTextSearchService fullTextSearch = new FullTextSearchService(mongoConnection.getDatabase());

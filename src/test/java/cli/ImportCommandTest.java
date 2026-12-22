@@ -10,6 +10,8 @@ import ingest.ContentHasher;
 import ingest.FileReaderService;
 import ingest.ImportService;
 import org.bson.Document;
+import database.ChunkRepository;
+import embedding.OllamaEmbeddingClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -97,8 +99,11 @@ class ImportCommandTest {
         ImportService importService = new ImportService(
                 new FileReaderService(),
                 new ContentHasher(),
-                new DocumentRepository(database));
-        command = new ImportCommand(importService, statsCounter);
+                new DocumentRepository(database),
+                new ChunkRepository(database),
+                new OllamaEmbeddingClient(),
+                250,
+                30);        command = new ImportCommand(importService, statsCounter);
     }
 
     @AfterEach
