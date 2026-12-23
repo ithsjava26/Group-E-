@@ -46,7 +46,7 @@ public class App {
                     new EmbeddingCache(redis, "", config.ollamaModel(), EMBEDDING_CACHE_TTL_SECONDS);
 
             // Ollama - turns text into vectors (used by vector search, and by the import for chunks)
-            OllamaEmbeddingClient embeddingClient = new OllamaEmbeddingClient();
+            OllamaEmbeddingClient embeddingClient = new OllamaEmbeddingClient(config.ollamaUrl(), config.ollamaModel());
 
             // MongoDB - import
             DocumentRepository documentRepository = new DocumentRepository(mongoConnection.getDatabase());

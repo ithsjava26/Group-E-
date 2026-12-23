@@ -96,14 +96,16 @@ class ImportCommandTest {
         String prefix = "test-" + UUID.randomUUID() + ":";
         statsCounter = new StatsCounter(redis, prefix);
 
+        AppConfig config = AppConfig.defaults();
         ImportService importService = new ImportService(
                 new FileReaderService(),
                 new ContentHasher(),
                 new DocumentRepository(database),
                 new ChunkRepository(database),
-                new OllamaEmbeddingClient(),
-                250,
-                30);        command = new ImportCommand(importService, statsCounter);
+                new OllamaEmbeddingClient(config.ollamaUrl(), config.ollamaModel()),
+                config.chunkSize(),
+                config.chunkOverlap());
+        command = new ImportCommand(importService, statsCounter);
     }
 
     @AfterEach
