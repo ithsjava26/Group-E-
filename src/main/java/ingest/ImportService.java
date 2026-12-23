@@ -113,11 +113,7 @@ public class ImportService {
             }
 
             // If the file has changed, prepare new chunks first
-            List<Chunk> newChunks = createChunks(
-                    content,
-                    existing.id(),
-                    file.getFileName().toString()
-            );
+            List<Chunk> newChunks = createChunks(content, file.getFileName().toString());
 
             SourceDocument updatedDocument = new SourceDocument(
                     existing.id(),
@@ -134,7 +130,7 @@ public class ImportService {
 
             // Replace the old chunks with the new chunks
             chunkRepository.deleteByDocumentId(existing.id());
-            chunkRepository.saveAll(newChunks);
+            chunkRepository.saveAll(withDocumentId(newChunks, existing.id()));
 
             return new ImportResult(
                     updatedDocument.fileName(),
@@ -171,18 +167,13 @@ public class ImportService {
                 now
         );
 
-        // Save the document and retrieve its MongoDB ID
+        // Create chunks and embeddings BEFORE saving anything. If Ollama is down, the file is
+        // reported as FAILED and can be imported again (otherwise it would be SKIPPED as unchanged)
+        List<Chunk> chunks = createChunks(content, newDocument.fileName());
+
+        // Save the document, then its chunks with the document's MongoDB ID
         String documentId = documentRepository.save(newDocument);
-
-        // Create chunks and embeddings
-        List<Chunk> chunks = createChunks(
-                content,
-                documentId,
-                newDocument.fileName()
-        );
-
-        // Save chunks in MongoDB
-        chunkRepository.saveAll(chunks);
+        chunkRepository.saveAll(withDocumentId(chunks, documentId));
 
         return new ImportResult(
                 newDocument.fileName(),
@@ -192,39 +183,28 @@ public class ImportService {
         );
     }
 
-    // Splits the document into chunks, creates embeddingsand returns the chunks ready to be saved in MongoDB.
-    private List<Chunk> createChunks(
-            String content,
-            String documentId,
-            String fileName) {
+    // Splits the content into chunks and creates one embedding per chunk. Nothing is saved here.
+    // The chunks have no document ID yet, see withDocumentId.
+    private List<Chunk> createChunks(String content, String fileName) {
 
-        List<String> textChunks = Chunker.chunk(
-                content,
-                chunkSize,
-                chunkOverlap
-        );
-
+        List<String> textChunks = Chunker.chunk(content, chunkSize, chunkOverlap);
         List<Chunk> chunks = new ArrayList<>();
 
         for (int i = 0; i < textChunks.size(); i++) {
-
             String chunkText = textChunks.get(i);
-
             List<Double> embedding = embeddingClient.embed(chunkText);
-
-            Chunk chunk = new Chunk(
-                    null,
-                    documentId,
-                    fileName,
-                    i,
-                    chunkText,
-                    embedding
-            );
-
-            chunks.add(chunk);
+            chunks.add(new Chunk(null, null, fileName, i, chunkText, embedding));
         }
 
         return chunks;
+    }
+
+    // Connects the chunks to the saved document
+    private static List<Chunk> withDocumentId(List<Chunk> chunks, String documentId) {
+        return chunks.stream()
+                .map(chunk -> new Chunk(null, documentId, chunk.fileName(),
+                        chunk.chunkIndex(), chunk.content(), chunk.embedding()))
+                .toList();
     }
 
     private String getFileType(Path file) {
@@ -246,5 +226,3 @@ public class ImportService {
         );
     }
 }
-
-
