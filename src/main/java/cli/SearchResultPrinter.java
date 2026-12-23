@@ -25,7 +25,7 @@ final class SearchResultPrinter {
 
         if (hits.isEmpty()) {
             out.append(vector
-                    ? "  No results. Vector search needs imported chunks with embeddings: try 'import testdata'.\n"
+                    ? "  No results. Vector search needs imported chunks with embeddings: try 'import testdata'. Just imported? Wait a few seconds and search again.\n"
                     : "  No results.\n");
         }
         for (int i = 0; i < hits.size(); i++) {
@@ -48,9 +48,13 @@ final class SearchResultPrinter {
             return "Source: Redis cache, HIT" + timing + ", expires in " + outcome.ttlSeconds() + " s";
         }
         String line = "Source: MongoDB, cache MISS" + timing;
-        line += outcome.ttlSeconds() > 0
-                ? ", saved in Redis cache for " + outcome.ttlSeconds() + " s"
-                : ", Redis not available, result not cached";
+        if (outcome.ttlSeconds() > 0) {
+            line += ", saved in Redis cache for " + outcome.ttlSeconds() + " s";
+        } else if (outcome.result().hits().isEmpty()) {
+            line += ", empty result not cached";
+        } else {
+            line += ", Redis not available, result not cached";
+        }
         if (outcome.result().mode() == SearchMode.VECTOR) {
             line += "\nQuery embedding: " + (outcome.embeddingCached() ? "from Redis cache" : "computed by Ollama");
         }

@@ -14,7 +14,6 @@ import ingest.FileReaderService;
 import ingest.ImportService;
 import model.SearchMode;
 import redis.clients.jedis.JedisPooled;
-import search.ChunkReader;
 import search.FullTextSearchService;
 import search.SearchService;
 import search.VectorSearchService;
@@ -58,12 +57,11 @@ public class App {
 
             // Search - full text and vector, both through the Redis cache
             FullTextSearchService fullTextSearch = new FullTextSearchService(mongoConnection.getDatabase());
-            ChunkReader chunkReader = new ChunkReader(mongoConnection.getDatabase());
+            VectorSearchService vectorSearch = new VectorSearchService(mongoConnection.getDatabase());
             SearchService searchService = new SearchService(
                     fullTextSearch::search,
                     embeddingClient::embed,
-                    chunkReader::findAllWithEmbeddings,
-                    new VectorSearchService(),
+                    vectorSearch::search,
                     searchCache,
                     embeddingCache,
                     statsCounter,
