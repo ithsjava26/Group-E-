@@ -18,8 +18,6 @@ import java.util.Map;
  */
 public class OllamaEmbeddingClient {
 
-    private static final String MODEL = "nomic-embed-text";
-    private static final String URL = "http://localhost:11434/api/embed";
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 
@@ -27,6 +25,18 @@ public class OllamaEmbeddingClient {
             .connectTimeout(CONNECT_TIMEOUT)
             .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final URI embedUri;
+    private final String model;
+
+    /**
+     * @param baseUrl address of the Ollama server, from AppConfig.ollamaUrl()
+     * @param model   name of the embedding model, from AppConfig.ollamaModel()
+     */
+    public OllamaEmbeddingClient(String baseUrl, String model) {
+        String base = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        this.embedUri = URI.create(base + "/api/embed");
+        this.model = model;
+    }
 
     public List<Double> embed(String text) {
         if (text == null || text.isBlank()) {
@@ -35,10 +45,10 @@ public class OllamaEmbeddingClient {
 
         try {
 
-            String body = objectMapper.writeValueAsString(Map.of("model", MODEL, "input", text));
+            String body = objectMapper.writeValueAsString(Map.of("model", model, "input", text));
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(URL))
+                    .uri(embedUri)
                     .timeout(REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -49,7 +59,7 @@ public class OllamaEmbeddingClient {
 
             if (response.statusCode() != 200) {
                 throw new EmbeddingException("Ollama returned status " + response.statusCode()
-                        + ". Is the model '" + MODEL + "' pulled?");
+                        + ". Is the model '" + model + "' pulled?");
             }
 
 
@@ -66,7 +76,7 @@ public class OllamaEmbeddingClient {
 
         } catch (IOException e) {
             throw new EmbeddingException(
-                    "Could not reach Ollama (is it running, or did the request time out?)", e);
+                    "Could not reach Ollama at " + embedUri + " (is it running, or did the request time out?)", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new EmbeddingException("Embedding request was interrupted", e);

@@ -7,7 +7,6 @@ import com.mongodb.client.model.Filters;
 import exception.StorageException;
 import model.Chunk;
 import org.bson.Document;
-import org.bson.types.ObjectId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,28 +55,6 @@ public class ChunkRepository {
             );
         } catch (MongoException e) {
             throw new StorageException("Could not delete chunks from MongoDB", e);
-        }
-    }
-
-    public List<Chunk> findAll() {
-        try {
-            List<Chunk> chunks = new ArrayList<>();
-
-            for (Document document : collection.find()) {
-                chunks.add(new Chunk(
-                        document.getObjectId("_id").toHexString(),
-                        document.getString("documentId"),
-                        document.getString("fileName"),
-                        document.getInteger("chunkIndex"),
-                        document.getString("content"),
-                        document.getList("embedding", Double.class)
-                ));
-            }
-
-            return chunks;
-
-        } catch (MongoException e) {
-            throw new StorageException("Could not retrieve chunks from MongoDB", e);
         }
     }
 }

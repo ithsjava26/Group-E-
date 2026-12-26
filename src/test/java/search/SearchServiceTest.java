@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import redis.clients.jedis.JedisPooled;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,7 +31,8 @@ class SearchServiceTest {
 
     private final AtomicInteger fullTextCalls = new AtomicInteger();
     private final AtomicInteger embedCalls = new AtomicInteger();
-    private final List<VectorSearchService.Candidate> chunks = new ArrayList<>();
+    private final AtomicInteger vectorCalls = new AtomicInteger();
+    private List<SearchHit> vectorHits;
 
     private JedisPooled redis;
     private String prefix;
@@ -51,10 +51,9 @@ class SearchServiceTest {
         stats = new StatsCounter(redis, prefix);
         history = new QueryHistory(redis, prefix, 20);
 
-        chunks.add(new VectorSearchService.Candidate("cooking-pasta.md", "Boil the pasta in salted water.",
-                List.of(1.0, 0.0), 0, "doc-pasta"));
-        chunks.add(new VectorSearchService.Candidate("cats.md", "Cats sleep most of the day.",
-                List.of(0.0, 1.0), 0, "doc-cats"));
+        vectorHits = List.of(
+                new SearchHit("cooking-pasta.md", "Boil the pasta in salted water.", 0.95, 0, "doc-pasta"),
+                new SearchHit("cats.md", "Cats sleep most of the day.", 0.55, 0, "doc-cats"));
 
         service = new SearchService(
                 (query, topN) -> {
@@ -63,10 +62,12 @@ class SearchServiceTest {
                 },
                 text -> {
                     embedCalls.incrementAndGet();
-                    return List.of(0.9, 0.1);           // "close to" the pasta chunk
+                    return List.of(0.9, 0.1);
                 },
-                () -> chunks,
-                new VectorSearchService(),
+                (queryVector, topN) -> {
+                    vectorCalls.incrementAndGet();
+                    return vectorHits;
+                },
                 searchCache,
                 new EmbeddingCache(redis, prefix, "nomic-embed-text", 60),
                 stats,
@@ -101,7 +102,7 @@ class SearchServiceTest {
     }
 
     @Test
-    void vectorSearchRanksTheClosestChunkFirst() {
+    void vectorSearchReturnsTheHitsFromMongoDb() {
         SearchOutcome outcome = service.vector("how do I cook pasta?");
 
         assertEquals(SearchMode.VECTOR, outcome.result().mode());
@@ -121,13 +122,15 @@ class SearchServiceTest {
     }
 
     @Test
-    void chunksWithoutEmbeddingAreSkipped() {
-        chunks.add(new VectorSearchService.Candidate("broken.md", "no vector", null, 0, "doc-broken"));
-        chunks.add(new VectorSearchService.Candidate("other.md", "wrong size", List.of(1.0, 2.0, 3.0), 0, "doc-x"));
+    void emptyResultIsNotCached() {
+        vectorHits = List.of();
 
-        SearchOutcome outcome = service.vector("pasta");
+        SearchOutcome first = service.vector("pasta");
+        SearchOutcome second = service.vector("pasta");
 
-        assertEquals(2, outcome.result().hits().size());
+        assertEquals(0, first.ttlSeconds());
+        assertFalse(second.result().fromCache());
+        assertEquals(2, vectorCalls.get(), "MongoDB should be asked again");
     }
 
     @Test

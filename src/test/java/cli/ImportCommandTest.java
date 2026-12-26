@@ -89,21 +89,15 @@ class ImportCommandTest {
 
     @BeforeEach
     void setUp() {
-        // Start every test with an empty documents collection
+        // Start every test with empty collections
         database.getCollection("documents").deleteMany(new Document());
+        database.getCollection("chunks").deleteMany(new Document());
 
         // Unique prefix so the tests never touch real keys
         String prefix = "test-" + UUID.randomUUID() + ":";
         statsCounter = new StatsCounter(redis, prefix);
 
-        ImportService importService = new ImportService(
-                new FileReaderService(),
-                new ContentHasher(),
-                new DocumentRepository(database),
-                new ChunkRepository(database),
-                new OllamaEmbeddingClient(),
-                250,
-                30);        command = new ImportCommand(importService, statsCounter);
+        command = commandWithOllamaAt(AppConfig.defaults().ollamaUrl());
     }
 
     @AfterEach
@@ -151,5 +145,47 @@ class ImportCommandTest {
 
         assertTrue(output.contains("notes.docx: SKIPPED"));
         assertEquals(0L, statsCounter.get(Counter.FILES_IMPORTED));
+    }
+
+    @Test
+    void importedChunksHaveTheDocumentIdAndAnEmbedding() throws IOException {
+        Files.writeString(tempDir.resolve("a.md"), "Hello world, this is a test document.");
+
+        command.run(tempDir.toString());
+
+        Document document = database.getCollection("documents").find().first();
+        Document chunk = database.getCollection("chunks").find().first();
+        assertEquals(document.getObjectId("_id").toHexString(), chunk.getString("documentId"));
+        assertEquals("a.md", chunk.getString("fileName"));
+        assertEquals(768, chunk.getList("embedding", Double.class).size());
+        assertEquals(1L, statsCounter.get(Counter.CHUNKS_IMPORTED));
+    }
+
+    @Test
+    void nothingIsSavedWhenOllamaIsDown() throws IOException {
+        Files.writeString(tempDir.resolve("a.md"), "Hello world, this is a test document.");
+        // Port 1 is never an Ollama server, so every embedding fails
+        ImportCommand withoutOllama = commandWithOllamaAt("http://localhost:1");
+
+        String output = withoutOllama.run(tempDir.toString());
+
+        assertTrue(output.contains("a.md: FAILED"));
+        assertEquals(0, database.getCollection("documents").countDocuments());
+
+        // With Ollama back, the same file can be imported
+        assertTrue(command.run(tempDir.toString()).contains("a.md: IMPORTED"));
+    }
+
+    private ImportCommand commandWithOllamaAt(String ollamaUrl) {
+        AppConfig config = AppConfig.defaults();
+        ImportService importService = new ImportService(
+                new FileReaderService(),
+                new ContentHasher(),
+                new DocumentRepository(database),
+                new ChunkRepository(database),
+                new OllamaEmbeddingClient(ollamaUrl, config.ollamaModel()),
+                config.chunkSize(),
+                config.chunkOverlap());
+        return new ImportCommand(importService, statsCounter);
     }
 }

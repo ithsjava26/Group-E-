@@ -1,136 +1,105 @@
 package search;
 
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoDatabase;
 import model.SearchHit;
+import org.bson.Document;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import search.VectorSearchService.Candidate;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+/**
+ * Runs $vectorSearch against the real MongoDB from docker compose, in its own temporary database.
+ * Uses short made-up vectors, so Ollama is not needed. Skipped when MongoDB is not running.
+ */
 class VectorSearchServiceTest {
 
-    private final VectorSearchService service = new VectorSearchService();
+    private static final String URI = "mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000";
 
-    @Test
-    void orthogonalVectorsGiveZero() {
-        double result = VectorSearchService.cosine(List.of(1.0, 0.0), List.of(0.0, 1.0));
+    private MongoClient client;
+    private MongoDatabase database;
+    private VectorSearchService service;
 
-        assertEquals(0.0, result, 0.0001);
+    @BeforeEach
+    void setUp() {
+        client = MongoClients.create(URI);
+        database = client.getDatabase("test_vector_" + UUID.randomUUID().toString().substring(0, 8));
+        assumeTrue(mongoIsRunning(), "MongoDB not running, skipping");
+        service = new VectorSearchService(database);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (service != null) {
+            database.drop();
+        }
+        client.close();
     }
 
     @Test
-    void sameVectorGivesOne() {
-        double result = VectorSearchService.cosine(List.of(1.0, 2.0, 3.0), List.of(1.0, 2.0, 3.0));
+    void closestChunkComesFirstWithAllFields() {
+        insertChunks();
 
-        assertEquals(1.0, result, 0.0001);
-    }
-
-    @Test
-    void oppositeVectorsGiveMinusOne() {
-        double result = VectorSearchService.cosine(List.of(1.0, 0.0), List.of(-1.0, 0.0));
-
-        assertEquals(-1.0, result, 0.0001);
-    }
-
-    @Test
-    void lengthOfVectorDoesNotMatter() {
-        double result = VectorSearchService.cosine(List.of(1.0, 2.0), List.of(10.0, 20.0));
-
-        assertEquals(1.0, result, 0.0001);
-    }
-
-    @Test
-    void differentLengthsThrowException() {
-        assertThrows(IllegalArgumentException.class,
-                () -> VectorSearchService.cosine(List.of(1.0, 0.0), List.of(1.0, 0.0, 0.0)));
-    }
-
-    @Test
-    void zeroVectorGivesZero() {
-        double result = VectorSearchService.cosine(List.of(0.0, 0.0), List.of(1.0, 1.0));
-
-        assertEquals(0.0, result, 0.0001);
-    }
-
-    @Test
-    void rankPutsBestHitFirst() {
-        List<Candidate> candidates = List.of(
-                candidate("unrelated.txt", List.of(0.0, 1.0)),
-                candidate("best.txt", List.of(1.0, 0.0)),
-                candidate("close.txt", List.of(1.0, 1.0)));
-
-        List<SearchHit> hits = service.rank(List.of(1.0, 0.0), candidates, 3);
+        List<SearchHit> hits = service.search(List.of(0.9, 0.1, 0.0), 3);
 
         assertEquals(3, hits.size());
-        assertEquals("best.txt", hits.get(0).fileName());
-        assertEquals("close.txt", hits.get(1).fileName());
-        assertEquals("unrelated.txt", hits.get(2).fileName());
-        assertTrue(hits.get(0).score() > hits.get(1).score());
-        assertTrue(hits.get(1).score() > hits.get(2).score());
+        SearchHit best = hits.getFirst();
+        assertEquals("cooking-pasta.md", best.fileName());
+        assertEquals("Boil the pasta.", best.text());
+        assertEquals(2, best.chunkIndex());
+        assertEquals("doc-pasta", best.documentId());
+        assertTrue(best.score() > hits.get(1).score());
+        assertTrue(best.score() <= 1.0);
     }
 
     @Test
-    void rankReturnsAtMostTopNHits() {
-        List<Candidate> candidates = List.of(
-                candidate("a.txt", List.of(1.0, 0.0)),
-                candidate("b.txt", List.of(1.0, 1.0)),
-                candidate("c.txt", List.of(0.0, 1.0)));
+    void topNLimitsTheNumberOfHits() {
+        insertChunks();
 
-        List<SearchHit> hits = service.rank(List.of(1.0, 0.0), candidates, 2);
-
-        assertEquals(2, hits.size());
-        assertEquals("a.txt", hits.get(0).fileName());
-        assertEquals("b.txt", hits.get(1).fileName());
+        assertEquals(1, service.search(List.of(0.9, 0.1, 0.0), 1).size());
     }
 
     @Test
-    void rankReturnsAllWhenTopNIsLargerThanCandidates() {
-        List<Candidate> candidates = List.of(candidate("a.txt", List.of(1.0, 0.0)));
-
-        List<SearchHit> hits = service.rank(List.of(1.0, 0.0), candidates, 10);
-
-        assertEquals(1, hits.size());
+    void noChunksGivesEmptyList() {
+        assertTrue(service.search(List.of(1.0, 0.0, 0.0), 5).isEmpty());
     }
 
     @Test
-    void rankCopiesFieldsToHit() {
-        Candidate candidate = new Candidate("notes.md", "some text", List.of(1.0, 0.0), 4, "doc-1");
-
-        SearchHit hit = service.rank(List.of(1.0, 0.0), List.of(candidate), 1).get(0);
-
-        assertEquals("notes.md", hit.fileName());
-        assertEquals("some text", hit.text());
-        assertEquals(4, hit.chunkIndex());
-        assertEquals("doc-1", hit.documentId());
-        assertEquals(1.0, hit.score(), 0.0001);
+    void invalidInputThrowsException() {
+        assertThrows(IllegalArgumentException.class, () -> service.search(List.of(), 5));
+        assertThrows(IllegalArgumentException.class, () -> service.search(List.of(1.0, 0.0, 0.0), 0));
     }
 
-    @Test
-    void rankWithNoCandidatesGivesEmptyList() {
-        assertTrue(service.rank(List.of(1.0, 0.0), List.of(), 5).isEmpty());
+    private void insertChunks() {
+        database.getCollection("chunks").insertMany(List.of(
+                chunk("doc-cats", "cats.md", 0, "Cats sleep.", List.of(0.0, 1.0, 0.0)),
+                chunk("doc-pasta", "cooking-pasta.md", 2, "Boil the pasta.", List.of(1.0, 0.0, 0.0)),
+                chunk("doc-java", "java-programming.md", 1, "Java is typed.", List.of(0.0, 0.0, 1.0))));
     }
 
-    @Test
-    void rankWithNullCandidatesGivesEmptyList() {
-        assertTrue(service.rank(List.of(1.0, 0.0), null, 5).isEmpty());
+    private static Document chunk(String documentId, String fileName, int index, String content, List<Double> vector) {
+        return new Document("documentId", documentId)
+                .append("fileName", fileName)
+                .append("chunkIndex", index)
+                .append("content", content)
+                .append("embedding", vector);
     }
 
-    @Test
-    void topNOfZeroThrowsException() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.rank(List.of(1.0, 0.0), List.of(), 0));
-    }
-
-    @Test
-    void emptyQueryVectorThrowsException() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.rank(List.of(), List.of(), 5));
-    }
-
-    private static Candidate candidate(String fileName, List<Double> vector) {
-        return new Candidate(fileName, "text of " + fileName, vector, 0, "doc-" + fileName);
+    private boolean mongoIsRunning() {
+        try {
+            database.runCommand(new Document("ping", 1));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 }

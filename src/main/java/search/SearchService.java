@@ -36,8 +36,7 @@ public class SearchService {
 
     private final TextSearch fullTextSearch;
     private final Function<String, List<Double>> embedder;
-    private final Supplier<List<VectorSearchService.Candidate>> chunks;
-    private final VectorSearchService vectorSearch;
+    private final VectorSearch vectorSearch;
     private final SearchCache searchCache;
     private final EmbeddingCache embeddingCache;
     private final StatsCounter stats;
@@ -48,22 +47,25 @@ public class SearchService {
         List<SearchHit> search(String query, int topN);
     }
 
+    /** Vector search: embedding of the question and topN in, best hits out. VectorSearchService::search fits here. */
+    public interface VectorSearch {
+        List<SearchHit> search(List<Double> queryVector, int topN);
+    }
+
     /**
      * @param fullTextSearch usually fullTextSearchService::search
      * @param embedder       usually ollamaEmbeddingClient::embed
-     * @param chunks         gives all chunks with their embeddings from MongoDB
+     * @param vectorSearch   usually vectorSearchService::search
      */
     public SearchService(TextSearch fullTextSearch,
                          Function<String, List<Double>> embedder,
-                         Supplier<List<VectorSearchService.Candidate>> chunks,
-                         VectorSearchService vectorSearch,
+                         VectorSearch vectorSearch,
                          SearchCache searchCache,
                          EmbeddingCache embeddingCache,
                          StatsCounter stats,
                          QueryHistory history) {
         this.fullTextSearch = fullTextSearch;
         this.embedder = embedder;
-        this.chunks = chunks;
         this.vectorSearch = vectorSearch;
         this.searchCache = searchCache;
         this.embeddingCache = embeddingCache;
@@ -94,10 +96,7 @@ public class SearchService {
             return vector;
         });
 
-        List<VectorSearchService.Candidate> usable = chunks.get().stream()
-                .filter(c -> c.embedding() != null && c.embedding().size() == queryVector.size())
-                .toList();
-        List<SearchHit> hits = vectorSearch.rank(queryVector, usable, TOP_N);
+        List<SearchHit> hits = vectorSearch.search(queryVector, TOP_N);
         return miss(new SearchResult(clean, SearchMode.VECTOR, hits, false), start, cachedVector.isPresent());
     }
 
@@ -140,7 +139,8 @@ public class SearchService {
 
     private SearchOutcome miss(SearchResult fresh, long start, boolean embeddingCached) {
         count(Counter.CACHE_MISSES);
-        boolean stored = safely(() -> {
+        // An empty result is not cached: right after an import, MongoDB may still be indexing the new chunks
+        boolean stored = !fresh.hits().isEmpty() && safely(() -> {
             searchCache.put(fresh, TOP_N);
             return true;
         }, false);
