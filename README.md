@@ -1,389 +1,270 @@
-# 🗃️ DocSearch & Group E
+# 🗃️ DocSearch – Group E
 
-DocSearch is a Java application that enables users to import, store and search text and Markdown documents. It uses MongoDB to manage document content and supports both full-text and semantic search to help users find relevant information. Redis handles caching, search history and application statistics, while Ollama generates embeddings locally.
-
-## About the Project
-
-DocSearch imports documents by reading their content and storing the documents in MongoDB. Chunking and embedding components are present, but the current import process does not create or store chunks or embeddings. Semantic search with `vsearch` therefore has no imported chunks to search on a fresh database.
-
-The project also includes functionality for detecting duplicate documents, identifying modified files, tracking application statistics, storing recent searches and caching search results to improve performance.
-
-## 2. Features
-
-The application includes the following functionality:
-
-| Feature | Description |
-|---|---|
-| Document import | Import individual files or entire directories. |
-| File support | Supports `.txt` and `.md` files. |
-| File validation | Handles missing paths, unsupported formats and empty files. |
-| Duplicate detection | Uses SHA-256 hashing to identify identical content. |
-| Change detection | Identifies documents that have been modified. |
-| Text chunking | Chunking functionality exists, but document import does not currently create or store chunks. |
-| Embeddings | Ollama embedding generation is available, but document import does not currently generate or store embeddings. |
-| Document storage | Stores original document content and metadata in MongoDB. |
-| Full-text search | Finds content based on matching words in stored document content. |
-| Semantic search | Uses stored chunk embeddings; on a fresh database, `vsearch` has no imported chunks to search. |
-| Search history | Keeps track of recent searches using Redis. |
-| Caching | Stores frequently used search results and embeddings. |
-| Statistics | Tracks searches, cache activity, imported files and chunks. |
-
-## 3. Technologies Used
-
-The project uses the following technologies:
-
-| Technology | Used |
-|---|---|
-| Java 26 | Main programming language |
-| Maven | Project and dependency management |
-| MongoDB Atlas Local | Stores documents, chunks and embeddings |
-| MongoDB Java Driver | Connects Java to MongoDB |
-| Redis | Stores cached data, history and statistics |
-| Jedis | Java client for Redis |
-| Ollama | Runs the embedding model locally |
-| nomic-embed-text | Generates text embeddings |
-| Jackson | Handles JSON data |
-| JUnit 5 | Unit and integration testing |
-| Docker Compose | Runs the required services |
-| Git and GitHub | Version control and collaboration |
-
-## 4. System Overview
-
-DocSearch consists of several components that work together to import, process, store and search documents.
-
-The application follows two main processes: document import and document search.
-
-### Document Import
-
-When a user imports a document, the application:
-
-1. Finds the file or files at the provided path.
-2. Checks whether the file format is supported.
-3. Reads the file content.
-4. Calculates a SHA-256 hash of the content.
-5. Checks MongoDB for an existing document with the same file path or content hash.
-6. Determines whether the document is new, unchanged, updated or duplicated.
-7. Saves new documents or updates existing document content in MongoDB.
-
-### Document Search
-
-Users can search through imported documents using different search approaches.
-
-**Full-text search**
-
-Full-text search looks for matching words in stored document content. It is useful when the user knows which terms they are looking for.
-
-**Semantic search**
-
-Semantic search compares embeddings to find content with a similar meaning. However, document import does not currently generate or store chunk embeddings, so `vsearch` has no imported chunks to search on a fresh database.
-
-Redis supports the search process by storing cached information, recent queries and application statistics.
-
-## 5. Document Processing
-
-### File Reading
-
-The `FileReaderService` handles file discovery and reading.
-
-It supports:
-
-- Individual files.
-- Directories and subdirectories.
-- UTF-8 encoded text.
-- `.txt` and `.md` formats.
-
-Unsupported files are skipped, while missing paths and unreadable or empty files are handled through application exceptions.
-
-### Hashing and Duplicate Detection
-
-The application uses SHA-256 hashing to calculate a content hash for each document.
-
-This makes it possible to identify changes and duplicates without comparing entire documents manually.
-
-| Situation | Import status | Description |
-|---|---|---|
-| New document | `IMPORTED` | The document is imported. |
-| Unchanged document | `SKIPPED` | The content has not changed. |
-| Modified document | `UPDATED` | The existing document has changed. |
-| Identical content at another path | `DUPLICATE` | The same content already exists. |
-| Unsupported or empty file | `SKIPPED` / `FAILED` | The file is not imported. |
-
-### Text Chunking
-
-The project includes chunking functionality for dividing documents into smaller sections. However, this functionality is not currently integrated into the document import process, so importing a document does not create or store chunks.
-
-The application defines configurable chunk settings, but the current document import process does not use them to create or store chunks:
-
-| Setting | Default value |
-|---|---:|
-| Chunk size | 250 words |
-| Chunk overlap | 30 words |
-
-These settings describe the intended chunk size and overlap. They are not currently applied during document import.
-
-### Embeddings
-
-An embedding is a numerical representation of text.
-
-DocSearch includes Ollama integration with the `nomic-embed-text` model for generating embeddings. However, the current import process does not generate or store embeddings for imported documents. As a result, `vsearch` has no imported chunks to search on a fresh database.
-
-## 6. Databases and Storage
-
-### MongoDB
-
-MongoDB is used to store the original imported documents and metadata. A `chunks` collection is used by the search components for stored chunks and embeddings, but the current import process does not populate it.
-
-The application uses two main collections:
-
-**`documents`**
-
-Stores the original imported documents and their metadata, including:
-
-- Document ID
-- File name
-- File path
-- File type
-- Original content
-- Content hash
-- Creation and update timestamps
-
-**`chunks`**
-
-Stores the smaller sections created from documents, including:
-
-- Chunk ID
-- Document ID
-- File name
-- Chunk index
-- Text content
-- Embedding vector
-
-Each chunk is associated with its original document through its document ID.
-
-### Redis
-
-Redis is used to improve performance and keep track of application activity.
-
-The application uses Redis for:
-
-**Search Cache**
-
-Stores search results to avoid repeating the same search operations unnecessarily.
-
-**Embedding Cache**
-
-Stores generated embeddings so that the same text does not need to be sent to Ollama repeatedly.
-
-**Search History**
-
-Stores recent search queries, making it possible to view and rerun previous searches.
-
-**Statistics**
-
-Tracks information such as:
-
-- Total searches
-- Cache hits
-- Cache misses
-- Imported files
-- Imported chunks
-
-## 7. Project Architecture
-
-The project is divided into packages, with each package responsible for a specific area of the application.
-
-| Package | Responsibility |
-|---|---|
-| `cli` | Handles user interaction and application commands. |
-| `config` | Manages application configuration and environment variables. |
-| `ingest` | Handles file reading, hashing, chunking and importing. |
-| `database` | Handles MongoDB connections and document/chunk storage. |
-| `embedding` | Communicates with Ollama to generate embeddings. |
-| `search` | Handles full-text and semantic search functionality. |
-| `cache` | Handles Redis caching, history and statistics. |
-| `model` | Contains the application's records and enums. |
-| `exception` | Contains custom exceptions and error handling. |
-
-### Project Structure
+DocSearch is a Java command-line application that imports `.txt` and `.md` files, stores them in MongoDB and lets you search them in two ways: by **words** (full-text search) and by **meaning** (vector search). Redis makes repeated searches fast and keeps statistics and search history. The embedding model runs locally in Ollama, so no document ever leaves your computer.
 
 ```text
-src/
-├── main/
-│   ├── java/
-│   │   ├── cache/
-│   │   ├── cli/
-│   │   ├── config/
-│   │   ├── database/
-│   │   ├── embedding/
-│   │   ├── exception/
-│   │   ├── ingest/
-│   │   ├── model/
-│   │   └── search/
-│   └── resources/
-└── test/
-    └── java/
+vsearch how do I cook spaghetti?
+
+  1. cooking-pasta.md  (chunk 0)  similarity 0.881
+     # Cooking Pasta Pasta is one of the simplest meals to cook, ...
+
+Source: MongoDB, cache MISS (621 ms), saved in Redis cache for 300 s
 ```
 
-## 8. Getting Started
+The word "spaghetti" is not in that document. Vector search finds it because the meaning is close.
 
-### Prerequisites
+## Contents
 
-Make sure the following tools are installed:
+1. [Getting started](#1-getting-started)
+2. [Commands](#2-commands)
+3. [How it works](#3-how-it-works)
+4. [Design decisions](#4-design-decisions)
+5. [Configuration](#5-configuration)
+6. [Project structure](#6-project-structure)
+7. [Error handling](#7-error-handling)
+8. [Testing](#8-testing)
+9. [Teamwork](#9-teamwork)
+10. [Reflection](#10-reflection)
 
-- Java JDK 26
-- Maven
-- Docker Desktop with Docker Compose
-- Git
+## 1. Getting started
 
-The application also requires MongoDB, Redis and Ollama.
-
-### 1. Clone the Repository
+**You need:** JDK 26, Maven, Docker Desktop and Git.
 
 ```bash
 git clone https://github.com/ithsjava26/Group-E-.git
 cd Group-E-
+docker compose up -d
+docker compose ps -a
 ```
 
-### 2. Start the Services
+Docker starts MongoDB, Redis and Ollama. The helper `ollama-pull` downloads the embedding model the first time. Wait until its status is `Exited (0)`.
 
-Start Docker Desktop and run the following command from the project root:
+Then run `cli.App` from IntelliJ IDEA, or:
+
+```bash
+mvn compile exec:java
+```
+
+Try it with our test documents:
+
+```text
+import testdata
+search pasta
+vsearch how do I cook spaghetti?
+history
+stats
+exit
+```
+
+The first `vsearch` can take a few seconds, because MongoDB builds the vector index.
+
+| Task | Command |
+|---|---|
+| Stop the services and keep the data | `docker compose down` |
+| Stop the services and **delete all data**, including the model | `docker compose down -v` |
+
+## 2. Commands
+
+| Command | What it does |
+|---|---|
+| `import <path>` | Imports one file or a whole folder, including subfolders |
+| `search <words>` | Full-text search. Use quotes for an exact phrase: `search "salted water"` |
+| `vsearch <question>` | Vector search: finds text with a similar meaning |
+| `history` | Shows the latest searches, newest first |
+| `rerun <number>` | Runs a search from the history again |
+| `stats` | Shows searches, cache hits and misses, imported files and chunks |
+| `help` | Lists the commands |
+| `exit` | Closes the application |
+
+Every search shows where the result came from: **Redis cache (HIT)** or **MongoDB (MISS)**.
+
+## 3. How it works
+
+```mermaid
+flowchart LR
+    User --> CLI[CLI]
+    CLI -->|import| Import[ImportService]
+    CLI -->|search / vsearch| Search[SearchService]
+    Import -->|text to vector| Ollama[Ollama]
+    Import -->|documents and chunks| Mongo[(MongoDB)]
+    Search -->|1. cached result?| Redis[(Redis)]
+    Search -->|2. question to vector| Ollama
+    Search -->|3. $text / $vectorSearch| Mongo
+```
+
+### Import
+
+1. Find the files and check the format.
+2. Read the text and calculate a SHA-256 hash of the content.
+3. Compare the path and the hash with what is already in MongoDB.
+4. Split the text into chunks and create one embedding per chunk.
+5. Save the document and its chunks.
+
+| Status | When |
+|---|---|
+| `IMPORTED` | New file |
+| `UPDATED` | Same path, new content. The old chunks are replaced |
+| `SKIPPED` | The file has not changed, or the format is not supported |
+| `DUPLICATE` | The same content is already stored from another file |
+| `FAILED` | Empty or unreadable file, or a service did not answer |
+
+One bad file never stops the import of the rest of the folder.
+
+### Search
+
+- **Full-text** uses a MongoDB text index and `$text`. The result shows the file, a snippet around the match and the text score.
+- **Vector search** turns the question into an embedding with the same model as the documents. MongoDB compares it with the stored chunks using `$vectorSearch` and returns the five best. The score is between 0 and 1.
+
+### What is stored where
+
+| MongoDB: the source of truth | Redis: fast and temporary |
+|---|---|
+| `documents`: file name, path, type, content, hash, timestamps | Search results, kept for 5 minutes (TTL) |
+| `chunks`: document ID, file name, position, text, embedding | Embeddings of questions, kept for 1 hour (TTL) |
+| Text index and vector index | Counters (`INCR`) and the latest 20 searches (`LPUSH` + `LTRIM`) |
+
+If Redis is down, searching still works directly against MongoDB.
+
+## 4. Design decisions
+
+**Chunk size: 250 words with 30 words overlap.**
+250 English words are roughly 325 tokens, and 30 words are 12 % overlap. That fits the recommended 300–500 tokens and 10–15 %. Our test documents are about 230–500 words with short sections, so each document becomes one to three chunks. A chunk is large enough to hold a complete idea and small enough to stay on one topic. The overlap means that a sentence on the border is not cut off from its context.
+
+**Embedding model: `nomic-embed-text`.**
+It runs locally, is small enough for a normal laptop and gives vectors with 768 numbers. Our test documents are in English, which suits the model.
+
+**`$vectorSearch` instead of calculating in Java.**
+Our first version loaded every embedding from MongoDB and compared them in Java. It worked with a few files, but every search had to move all vectors out of the database. After feedback from our teacher we moved the comparison into MongoDB, which now returns only the best matches.
+
+**Cache keys with a version number.**
+When an import changes something, we increase a version number in Redis with `INCR`. Old results are then never used again and disappear when their TTL ends.
+
+**Embeddings before saving.**
+A document is saved only after its embeddings are ready. If Ollama is down, the file is reported as `FAILED` and can be imported again. Before, it could be saved without chunks and then be skipped as "not changed" forever.
+
+### Known limitations
+
+- `vsearch` always returns the closest chunks, even when none of them is a good match. Look at the score.
+- Deleting a file from disk does not delete it from MongoDB.
+- PDF files are not supported.
+
+## 5. Configuration
+
+All settings are read by `AppConfig`. Set an environment variable to change a default value.
+
+| Variable | Default |
+|---|---|
+| `MONGO_URI` | `mongodb://localhost:27017/?directConnection=true` |
+| `MONGO_DATABASE` | `document_storage` |
+| `REDIS_HOST` | `localhost` |
+| `REDIS_PORT` | `6379` |
+| `OLLAMA_URL` | `http://localhost:11434` |
+| `OLLAMA_MODEL` | `nomic-embed-text` |
+| `CHUNK_SIZE` | `250` (words) |
+| `CHUNK_OVERLAP` | `30` (words) |
+
+If you change the model or the chunk settings, remove the old data and import the documents again.
+
+## 6. Project structure
+
+| Package | Responsibility |
+|---|---|
+| `cli` | Starts the application, reads commands and prints results |
+| `config` | Settings and their default values |
+| `ingest` | Reads files, calculates hashes, splits text and runs the import |
+| `database` | MongoDB connection, documents and chunks |
+| `embedding` | Talks to Ollama |
+| `search` | Full-text search, vector search and the flow around the cache |
+| `cache` | Redis cache, counters and history |
+| `model` | Records and enums shared by the other packages |
+| `exception` | Our own exceptions |
+
+**Technology:** Java 26, Maven, MongoDB Atlas Local, Redis 7, Ollama, Jedis, Jackson, JUnit 5, Docker Compose, GitHub Actions.
+
+## 7. Error handling
+
+All our exceptions extend `DocSearchException`, so the command loop can catch them in one place and show a short message instead of a stack trace. The application keeps running.
+
+| Exception | Problem |
+|---|---|
+| `ImportException` | Wrong path, empty file or file that cannot be read |
+| `StorageException` | MongoDB |
+| `EmbeddingException` | Ollama |
+| `CacheException` | Redis. Search continues without the cache |
+
+## 8. Testing
 
 ```bash
 docker compose up -d
+mvn test
 ```
 
-This starts the services configured in the project's Docker Compose file.
+- **Unit tests** need no services: chunking, hashing, file reading, configuration, the command loop and how results are printed.
+- **Integration tests** use the real MongoDB, Redis and Ollama from Docker, with temporary databases and keys that are removed afterwards.
+- If the services are not running, most integration tests are **skipped**, not failed.
+- **GitHub Actions** builds the project and runs the tests on every pull request. No services run there, so the integration tests must be run locally.
 
-### 3. Download the Embedding Model
+Our test documents are in `testdata/`: four texts on different topics, an exact copy, an empty file and a PDF. Together they show every import case except an updated file.
 
-Step 2 starts the `ollama-pull` service, which downloads `nomic-embed-text` into the Ollama container. This normally handles the model download automatically.
+## 9. Teamwork
 
-If the automatic download fails, run the following command using the existing container:
-
-```bash
-docker exec docsearch-ollama ollama pull nomic-embed-text
-```
-
-### 4. Build the Project
-
-```bash
-mvn clean package
-```
-
-### 5. Run the Application
-
-The application's entry point is `cli.App`.
-
-Open the project in IntelliJ IDEA and run the `App` class using the configured run configuration.
-
-Make sure MongoDB, Redis and Ollama are available before running functionality that depends on them.
-
-### 6. Stop the Services
-
-To stop the Docker services, run:
-
-```bash
-docker compose down
-```
-
-This stops the containers without intentionally deleting their persistent data. Avoid using `docker compose down -v` unless you intend to remove the associated volumes and stored data.
-
-## 9. Configuration
-
-Application settings are managed through the `AppConfig` record.
-
-The configuration supports environment variables and default values.
-
-| Variable | Default value | Description |
-|---|---|---|
-| `MONGO_URI` | `mongodb://localhost:27017/?directConnection=true` | MongoDB connection string |
-| `MONGO_DATABASE` | `document_storage` | Database name |
-| `REDIS_HOST` | `localhost` | Redis host |
-| `REDIS_PORT` | `6379` | Redis port |
-| `OLLAMA_URL` | `http://localhost:11434` | Ollama server URL |
-| `OLLAMA_MODEL` | `nomic-embed-text` | Embedding model |
-| `CHUNK_SIZE` | `250` | Configured chunk size; not currently used by document import |
-| `CHUNK_OVERLAP` | `30` | Configured chunk overlap; not currently used by document import |
-
-The configuration validates values such as port numbers, chunk size and overlap to prevent invalid settings from being used. Although chunk size and overlap are configurable, the current import process does not use these settings to create or store chunks or embeddings.
-
-## 10. Error Handling
-
-The application uses custom exceptions to handle errors in a structured way.
-
-The exception package contains:
-
-| Exception | Responsibility |
+| Member | Main responsibility |
 |---|---|
-| `DocSearchException` | Base exception for application-specific errors. |
-| `ImportException` | Handles errors related to importing and reading files. |
-| `StorageException` | Handles database-related errors. |
-| `EmbeddingException` | Handles errors related to embedding generation. |
-| `CacheException` | Handles Redis and caching errors. |
+| **Najima** ([@Najima05](https://github.com/Najima05)) | MongoDB connection and repositories, file reading, hashing, import service, base exceptions, GitHub Actions, first version of this README |
+| **Abbe** ([@Abdelrahmanasad](https://github.com/Abdelrahmanasad)) | Command-line interface, configuration, chunking, Ollama client, first version of vector search, test documents |
+| **Oskar** ([@oskarferens](https://github.com/oskarferens)) | Project lead: planning, division of work and code review. Docker setup, Redis cache, counters and history, full-text search, search service, `$vectorSearch` |
 
-This structure makes it easier to identify where an error occurs and handle it without unnecessarily stopping the entire application.
+**How we worked with Git**
 
-## 11. Testing
+- One branch per task, then a pull request to `main`.
+- Pull requests were normally reviewed by another member, who asked for changes when something was missing.
+- In the last days, GitHub Actions also checked that the project builds and the tests pass.
 
-Testing is an important part of the development process.
+**Moments that shaped the project**
 
-The project uses JUnit 5 to test individual components and verify that the application behaves as expected.
-
-/////////////////////////////////
-
-
-
-## 12. Teamwork and Project Responsibilities
-
-The project was developed by three team members. The work was divided into four main project parts, along with smaller tasks throughout the development process.
-
-| Project part | Responsible member |
+| What happened | What we did |
 |---|---|
-| Part 1 | Najima |
-| Part 2 | Abbe |
-| Part 3 | Oskar |
-| Part 4 – Test material | Oskar |
+| We started with different Java versions and different `pom.xml` files | Agreed on one `pom.xml` before writing more code |
+| Several branches were built on each other, and an old package came back after a merge | Najima noticed it and removed it. After that we started new branches from `main` |
+| The import and the search were written by different people | Agreed on the exact field names in the `chunks` collection first, so the parts fitted together |
+| A constructor changed, and the project would not compile after the merge although GitHub showed no conflict | Fixed it in the pull request before merging |
+| Our teacher pointed out that vector search was inefficient | Replaced it with `$vectorSearch` |
 
-### Package Responsibilities
+## 10. Reflection
 
-The following table shows how the main packages were divided between the team members.
+### Together
 
-| Package | Contributor |
-|---|---|
-| `cache` | Oskar |
-| `cli` | Oskar / Abbe |
-| `config` | Abbe |
-| `database` | Najima |
-| `embedding` | Abbe |
-| `exception` | Najima / Oskar |
-| `ingest` | Najima / Abbe |
-| `model` | Najima |
-| `search` | Oskar |
+**What worked well**
 
+- Everyone was available when someone needed help, and we solved problems together.
+- Clear areas of responsibility made it easy to know who did what.
+- Code review found real problems before they reached `main`.
 
-## 13. Reflection
+**What we would do differently**
 
-### What Worked Well?
+- Connect the parts earlier. Our chunks were not part of the import until the end, so vector search could not be tested for real until then.
+- Agree on package names and shared records on day one.
+- Always create a new branch from an updated `main`.
 
-Overall, the collaboration within the group worked well, and we enjoyed working together.
+### Oskar
 
-Some of the things that worked particularly well were:
+I led the project and was responsible for Redis and search.
 
-- Everyone was available when someone needed help.
-- We communicated and discussed problems together.
-- We shared ideas and helped each other find solutions.
-- The division of responsibilities made it easier to focus on different parts of the project.
-- Feedback from team members helped us reflect on our implementations and improve our work.
-- Oskar was particularly good at providing feedback, which was valuable throughout the development process.
-  //////////////////////////////////////////////////
+The most important feedback we got
 
-### What Have We Learned?
+The problem our teacher found in our vector search was very important. In our first version, every new vsearch loaded all chunks and their embeddings from MongoDB into the application, and Java compared them with the question one by one.
 
+I did not see this as a problem, because our application looked so small. With four documents and eight chunks, the answers were correct and came quickly. But the amount of data grows with every imported document. In a really large application, each search would move the whole chunks collection over the network and into memory, only to show five results.
 
+Now MongoDB does this work with $vectorSearch and a vector index. The application sends the question as a vector and gets back only the five best matches, so it no longer has to carry the whole collection.
 
-### What Could Have Been Improved?
+What I take with me is that "it works" and "it scales" are two different things. Next time I will ask early: what happens if we have a hundred thousand documents instead of four?
 
+### Abbe
 
-### What Would We Do Differently Next Time?
+The development process went very smoothly. We encountered very few conflicts, even when working in parallel. We had a well-structured application plan in place before starting development, which helped us avoid any bottlenecks or dead ends throughout the development process.
 
+### Najima
+
+I believe the development process went very smoothly. Having a well-structured plan and a clear task list made it much easier to stay organized and manage our daily work. The tasks were mostly carried out independently, but I always appreciated being able to rely on the other group members for support and guidance when it came to planning, GitHub, or coding.
 
