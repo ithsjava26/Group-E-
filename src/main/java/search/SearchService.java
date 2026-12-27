@@ -42,6 +42,9 @@ public class SearchService {
     private final StatsCounter stats;
     private final QueryHistory history;
 
+    /** The hits of the latest search, so "export" can use the numbers shown on the screen. */
+    private List<SearchHit> lastHits = List.of();
+
     /** Full text search: query and topN in, best hits out. FullTextSearchService::search fits here. */
     public interface TextSearch {
         List<SearchHit> search(String query, int topN);
@@ -118,6 +121,20 @@ public class SearchService {
         };
     }
 
+    /**
+     * Hit number n from the latest search (1 = best hit), as shown on the screen.
+     */
+    public SearchHit lastHit(int number) {
+        if (lastHits.isEmpty()) {
+            throw new DocSearchException("There are no search results yet. Run 'search' or 'vsearch' first.");
+        }
+        if (number < 1 || number > lastHits.size()) {
+            throw new DocSearchException("There is no result number " + number
+                    + ". The latest search has results 1 to " + lastHits.size() + ".");
+        }
+        return lastHits.get(number - 1);
+    }
+
     // here the cache flow shared by both search types
 
     private SearchOutcome cachedSearch(SearchMode mode, String query,
@@ -133,12 +150,14 @@ public class SearchService {
 
     private SearchOutcome hit(SearchResult cached, long start, SearchMode mode, String query, boolean embeddingCached) {
         count(Counter.CACHE_HITS);
+        lastHits = cached.hits();
         long ttl = safely(() -> searchCache.secondsToLive(mode, query, TOP_N), 0L);
         return new SearchOutcome(cached, millisSince(start), ttl, embeddingCached);
     }
 
     private SearchOutcome miss(SearchResult fresh, long start, boolean embeddingCached) {
         count(Counter.CACHE_MISSES);
+        lastHits = fresh.hits();
         // An empty result is not cached: right after an import, MongoDB may still be indexing the new chunks
         boolean stored = !fresh.hits().isEmpty() && safely(() -> {
             searchCache.put(fresh, TOP_N);

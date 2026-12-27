@@ -23,6 +23,22 @@ public class DocumentRepository {
         this.collection = database.getCollection("documents");
     }
 
+    /**
+     * Finds one document by its MongoDB ID, for example the documentId of a search hit.
+     */
+    public Optional<SourceDocument> findById(String id) {
+
+        if (id == null || !ObjectId.isValid(id)) {
+            return Optional.empty();
+        }
+
+        Document document = collection.find(
+                Filters.eq("_id", new ObjectId(id))
+        ).first();
+
+        return Optional.ofNullable(toSourceDocument(document));
+    }
+
     public Optional<SourceDocument> findByFilePath(String filePath) {
 
         Document document = collection.find(
