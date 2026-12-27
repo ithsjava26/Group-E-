@@ -73,6 +73,7 @@ public class App {
             repl.register(new SearchCommand(searchService, SearchMode.VECTOR));
             repl.register(new HistoryCommand(queryHistory));
             repl.register(new RerunCommand(searchService));
+            repl.register(new ExportCommand(searchService::lastHit, documentRepository::findById));
             repl.register(new StatsCommand(statsCounter));
             repl.register(new HelpCommand(repl.commands()));
             repl.start();

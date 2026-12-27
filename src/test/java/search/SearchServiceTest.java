@@ -172,6 +172,36 @@ class SearchServiceTest {
     }
 
     @Test
+    void lastHitGivesTheHitsOfTheLatestSearch() {
+        service.fullText("cats");
+        service.vector("pasta");
+
+        assertEquals("doc-pasta", service.lastHit(1).documentId());
+        assertEquals("doc-cats", service.lastHit(2).documentId());
+    }
+
+    @Test
+    void lastHitWorksWhenTheResultComesFromTheCache() {
+        service.vector("pasta");
+        service.fullText("cats");
+
+        SearchOutcome outcome = service.vector("pasta");
+
+        assertTrue(outcome.result().fromCache());
+        assertEquals("doc-pasta", service.lastHit(1).documentId());
+    }
+
+    @Test
+    void lastHitWithoutResultOrWithWrongNumberGivesClearError() {
+        assertThrows(DocSearchException.class, () -> service.lastHit(1));
+
+        service.vector("pasta");
+
+        assertThrows(DocSearchException.class, () -> service.lastHit(0));
+        assertThrows(DocSearchException.class, () -> service.lastHit(3));
+    }
+
+    @Test
     void blankQueryGivesClearError() {
         assertThrows(DocSearchException.class, () -> service.fullText("   "));
         assertThrows(DocSearchException.class, () -> service.vector(""));
